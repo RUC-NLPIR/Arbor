@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any, AsyncIterator
 
 import anthropic
@@ -36,6 +37,10 @@ _MIN_THINKING_BUDGET_TOKENS = 1024
 # `output_config.effort` instead. Matched as a substring so dated snapshots
 # (…-YYYYMMDD) are covered.
 _ADAPTIVE_THINKING_MODEL_MARKERS = ("opus-4-7", "opus-4-8")
+# Every Claude generation from 5 on (any family) is adaptive-only too. Matches
+# API ids (claude-sonnet-5-5) and Bedrock ids (eu.anthropic.claude-opus-5-5).
+_ADAPTIVE_THINKING_GENERATION_RE = re.compile(r"claude-[a-z]+-(\d+)")
+_ADAPTIVE_THINKING_MIN_GENERATION = 5
 
 # Effort levels accepted by the adaptive thinking `output_config.effort` field.
 _ADAPTIVE_EFFORT_LEVELS = frozenset({"low", "medium", "high", "xhigh", "max"})
@@ -274,7 +279,10 @@ class ClaudeProvider(LLMProvider):
         """True for Claude models that require the adaptive thinking API instead
         of the legacy explicit budget_tokens shape this provider emits."""
         model = (self.model or "").lower()
-        return any(m in model for m in _ADAPTIVE_THINKING_MODEL_MARKERS)
+        if any(m in model for m in _ADAPTIVE_THINKING_MODEL_MARKERS):
+            return True
+        match = _ADAPTIVE_THINKING_GENERATION_RE.search(model)
+        return bool(match) and int(match.group(1)) >= _ADAPTIVE_THINKING_MIN_GENERATION
 
     def _adaptive_effort(self) -> str | None:
         """Effort for adaptive-thinking models, or None to use the model default.
@@ -294,7 +302,7 @@ class ClaudeProvider(LLMProvider):
     def _apply_thinking_params(self, params: dict[str, Any], max_tokens: int) -> None:
         """Attach the appropriate thinking params for the target model in place.
 
-        Adaptive-thinking models (Opus 4.7/4.8) use `thinking.type=adaptive` plus
+        Adaptive-thinking models (Opus 4.7/4.8 and Claude 5+) use `thinking.type=adaptive` plus
         `output_config.effort`; the legacy explicit-budget shape they emitted
         before returns HTTP 400. Older models keep the
         `thinking.type=enabled` + budget_tokens path.

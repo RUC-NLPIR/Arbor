@@ -63,7 +63,8 @@ def __getattr__(name: str) -> Any:
 def resolve_backend(provider: str | None, openai_api: str | None, model: str | None, base_url: str | None) -> str:
     """Collapse the (provider, openai_api) config onto one backend id.
 
-    Returns one of: ``anthropic`` | ``anthropic-oauth`` | ``openai-oauth`` |
+    Returns one of: ``anthropic`` | ``anthropic-oauth`` | ``anthropic-bedrock`` |
+    ``openai-oauth`` |
     ``openai-responses`` | ``openai-chat`` | ``litellm``. ``provider="auto"``
     (the default) routes by model name:
     a ``claude*`` model on the default endpoint uses the native Anthropic
@@ -74,6 +75,8 @@ def resolve_backend(provider: str | None, openai_api: str | None, model: str | N
         return "anthropic"
     if p in ("anthropic-oauth", "claude-oauth", "claude-pro", "anthropic_oauth"):
         return "anthropic-oauth"
+    if p in ("anthropic-bedrock", "bedrock", "claude-bedrock", "anthropic_bedrock", "aws-bedrock"):
+        return "anthropic-bedrock"
     if p in ("openai-oauth", "chatgpt", "openai_oauth"):
         return "openai-oauth"
     if p in ("openai-responses", "responses"):
@@ -103,6 +106,17 @@ def create_provider(config: AgentConfig) -> LLMProvider:
         from .llm.claude import ClaudeProvider
         return ClaudeProvider(
             model=config.model,
+            api_key=config.api_key,
+            base_url=config.base_url,
+            max_retries=config.llm_provider_retries,
+            timeout=config.llm_timeout,
+            reasoning_effort=config.reasoning_effort,
+            thinking_budget_tokens=config.thinking_budget_tokens,
+        )
+    if backend == "anthropic-bedrock":
+        from .llm.claude_bedrock import DEFAULT_BEDROCK_CLAUDE_MODEL, ClaudeBedrockProvider
+        return ClaudeBedrockProvider(
+            model=config.model or DEFAULT_BEDROCK_CLAUDE_MODEL,
             api_key=config.api_key,
             base_url=config.base_url,
             max_retries=config.llm_provider_retries,

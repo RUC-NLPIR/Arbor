@@ -46,6 +46,11 @@ docs = [
 mcp = [
     "mcp>=1.2.0",
 ]
+# Claude on Amazon Bedrock (`provider: anthropic-bedrock`): the Anthropic SDK's
+# Bedrock client signs requests with botocore (AWS profiles, SSO, roles).
+bedrock = [
+    "anthropic[bedrock]>=0.52.0",
+]
 
 [project.scripts]
 arbor = "arbor.cli.app:main"

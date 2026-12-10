@@ -403,6 +403,7 @@ single `provider` field:
 | `openai-responses` | OpenAI / o-series models via the Responses API (encrypted reasoning chain preserved across turns). |
 | `openai-chat` | Any OpenAI-compatible chat-completions endpoint — DeepSeek / Qwen / GLM / vLLM / Ollama / local gateways. |
 | `anthropic` | Claude via the native Anthropic Messages API (signed thinking + prompt caching). |
+| `anthropic-bedrock` | Claude on Amazon Bedrock with your AWS credentials (profile / SSO / role). Same native request shape as `anthropic`. Needs `pip install 'arbor-agent[bedrock]'` and `AWS_REGION`. |
 
 Most users just run `arbor setup`, keep `auto`, and fill in `model` + `base_url`. Keys come
 from the environment or the config; per-project task and budget settings live in

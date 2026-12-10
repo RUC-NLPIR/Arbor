@@ -127,6 +127,10 @@ class PreflightChecker:
         if self.provider == "anthropic-oauth":
             return self._check_anthropic_oauth()
 
+        if self.provider in ("anthropic-bedrock", "bedrock", "claude-bedrock",
+                             "anthropic_bedrock", "aws-bedrock"):
+            return self._check_bedrock()
+
         if self.provider not in self._PROVIDER_ENV:
             return CheckResult(
                 "llm", "fail",
@@ -185,6 +189,44 @@ class PreflightChecker:
         plan = tokens.plan_type or "unknown"
         return CheckResult("llm", "pass",
                            f"ChatGPT subscription token found (plan={plan})")
+
+    @staticmethod
+    def _check_bedrock() -> CheckResult:
+        """Bedrock auth comes from the AWS credential chain, not an API key env var."""
+        try:
+            import botocore.session
+        except ImportError:
+            return CheckResult(
+                "llm", "fail", "AWS support not installed (provider=anthropic-bedrock)",
+                hint="pip install 'arbor-agent[bedrock]'",
+            )
+        region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+        if not region:
+            return CheckResult(
+                "llm", "fail", "no AWS region set (provider=anthropic-bedrock)",
+                hint="export AWS_REGION=<region>, e.g. eu-central-1",
+            )
+        if os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
+            return CheckResult("llm", "pass",
+                               f"found $AWS_BEARER_TOKEN_BEDROCK (region={region})")
+        try:
+            creds = botocore.session.Session(
+                profile=os.environ.get("AWS_PROFILE") or None
+            ).get_credentials()
+        except Exception as exc:  # bad profile name, broken SSO cache, ...
+            creds, err = None, str(exc)
+        else:
+            err = None
+        if creds is None:
+            return CheckResult(
+                "llm", "fail",
+                f"no AWS credentials found (provider=anthropic-bedrock){': ' + err if err else ''}",
+                hint="set AWS_PROFILE (run `aws sso login` for SSO profiles) "
+                     "or AWS_BEARER_TOKEN_BEDROCK",
+            )
+        profile = os.environ.get("AWS_PROFILE") or "default chain"
+        return CheckResult("llm", "pass",
+                           f"AWS credentials found ({profile}, region={region})")
 
     @staticmethod
     def _check_anthropic_oauth() -> CheckResult:

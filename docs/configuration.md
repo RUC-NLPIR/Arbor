@@ -119,6 +119,7 @@ three:
 | `provider` | Use for | Notes |
 | --- | --- | --- |
 | `anthropic` | Claude models | Native Anthropic API. |
+| `anthropic-bedrock` | Claude models on Amazon Bedrock | AWS credentials, no Anthropic key. See below. |
 | `openai` | OpenAI models | Uses the Responses API for reasoning models. |
 | `litellm` | DeepSeek, Gemini, Qwen, vLLM, Ollama, local gateways | Anything OpenAI-compatible. Set `base_url`. |
 
@@ -192,6 +193,28 @@ three:
     Using a subscription token with third-party tooling may violate Anthropic's terms and can
     get your account rate-limited or banned. This path is opt-in and unsupported — prefer a
     standard `ANTHROPIC_API_KEY` for anything you care about.
+
+!!! note "Claude on Amazon Bedrock (`anthropic-bedrock`)"
+    Runs Claude through Amazon Bedrock with the Anthropic SDK's Bedrock client, so prompt
+    caching, thinking and tool use behave exactly as with `provider: anthropic`. Install the
+    AWS extras and pick a Bedrock model id or inference profile:
+
+    ```bash
+    pip install 'arbor-agent[bedrock]'
+    export AWS_REGION=eu-central-1
+    export AWS_PROFILE=my-sso-profile   # run `aws sso login` first for SSO profiles
+    ```
+
+    ```yaml
+    llm:
+      provider: anthropic-bedrock
+      model: eu.anthropic.claude-opus-4-8   # or global.anthropic.claude-sonnet-5-5, ...
+    ```
+
+    Credentials come from the standard AWS chain (profile, SSO, env keys, instance role).
+    A Bedrock API key works too: set `AWS_BEARER_TOKEN_BEDROCK` or `api_key`. List the
+    inference profiles available to you with
+    `aws bedrock list-inference-profiles --query "inferenceProfileSummaries[].inferenceProfileId"`.
 
 ### 3. Per-project: a config file
 

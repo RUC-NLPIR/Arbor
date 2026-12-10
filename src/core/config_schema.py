@@ -138,8 +138,8 @@ class LLMConfig(BaseModel):
     # Backend selector (single axis). "auto" routes by model name:
     #   claude* (no custom base_url) → native Anthropic (prompt caching)
     #   everything else             → litellm (DeepSeek/Gemini/Qwen/proxies)
-    # Explicit values force a backend: anthropic | openai-responses |
-    # openai-chat | litellm. (Legacy: "openai" + openai_api, "claude".)
+    # Explicit values force a backend: anthropic | anthropic-bedrock |
+    # openai-responses | openai-chat | litellm. (Legacy: "openai" + openai_api, "claude".)
     provider: str = "auto"
     model: str = "claude-sonnet-4-20250514"
     api_key: str | None = None
@@ -192,7 +192,16 @@ class LLMConfig(BaseModel):
         openai_like = {"openai", "openai-responses", "openai-chat", "litellm"}
         if "model" not in self.model_fields_set and self.provider in openai_like:
             self.model = "gpt-4o"
+        bedrock = {"anthropic-bedrock", "bedrock", "claude-bedrock", "anthropic_bedrock", "aws-bedrock"}
+        if "model" not in self.model_fields_set and self.provider in bedrock:
+            # Bedrock needs a Bedrock model id / inference profile, not an API id.
+            self.model = DEFAULT_BEDROCK_CLAUDE_MODEL
         return self
+
+
+# Default Claude model for provider=anthropic-bedrock (a Bedrock inference
+# profile id; the API-style default above is not a valid Bedrock model id).
+DEFAULT_BEDROCK_CLAUDE_MODEL = "global.anthropic.claude-sonnet-4-5-20250929-v1:0"
 
 
 class TimeoutConfig(BaseModel):
